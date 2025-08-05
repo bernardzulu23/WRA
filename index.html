@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced ZRA Platform</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'zra': {
+                            'green': '#006B3C',
+                            'gold': '#FFD700',
+                            'red': '#DC143C',
+                            'blue': '#003366',
+                            'light-green': '#00A651',
+                            'dark-green': '#004225'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200px 0; }
+            100% { background-position: calc(200px + 100%) 0; }
+        }
+
+        .animate-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .animate-shimmer {
+            animation: shimmer 2s infinite;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            background-size: 200px 100%;
+        }
+
+        .zra-gradient {
+            background: linear-gradient(135deg, #006B3C 0%, #00A651 50%, #FFD700 100%);
+        }
+
+        .zra-card-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .zra-card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .zra-metric-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid rgba(0, 107, 60, 0.1);
+        }
+
+        .zra-ai-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+            border-left: 4px solid #006B3C;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #006B3C; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #004225; }
+
+        * {
+            transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+            transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+            transition-duration: 200ms;
+        }
+
+        .zra-header {
+            background: linear-gradient(90deg, #006B3C 0%, #00A651 100%);
+            box-shadow: 0 4px 6px -1px rgba(0, 107, 60, 0.1), 0 2px 4px -1px rgba(0, 107, 60, 0.06);
+        }
+
+        .zra-logo {
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            box-shadow: 0 4px 8px rgba(255, 215, 0, 0.3);
+        }
+
+        .zra-status-indicator {
+            background: #00A651;
+            box-shadow: 0 0 0 4px rgba(0, 166, 81, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Heroicons components (simplified versions)
+        const ChartBarIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+        );
+        
+        const ShieldCheckIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.623 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
+        );
+        
+        const BoltIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />
+            </svg>
+        );
+        
+        const CpuChipIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-16.5 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25zm.75-12h9v9h-9v-9z" />
+            </svg>
+        );
+        
+        const GlobeAltIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3s-4.5 4.03-4.5 9 2.015 9 4.5 9zm8.716-6.747c-1.22-.254-2.487-.394-3.716-.394-1.229 0-2.496.14-3.716.394M8.716 14.253c1.22-.254 2.487-.394 3.716-.394 1.229 0 2.496.14 3.716.394M12 3c2.485 0 4.5 4.03 4.5 9s-2.015 9-4.5 9m0-18c-2.485 0-4.5 4.03-4.5 9s2.015 9 4.5 9m0-18v18" />
+            </svg>
+        );
+        
+        const DevicePhoneMobileIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+            </svg>
+        );
+        
+        const CurrencyDollarIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        );
+        
+        const UserGroupIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+            </svg>
+        );
+        
+        const DocumentTextIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+        );
+        
+        const LinkIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+            </svg>
+        );
+        
+        const ChatBubbleLeftRightIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 01-.825-.242m9.345-8.334a2.126 2.126 0 00-.476-.095 48.64 48.64 0 00-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0011.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
+            </svg>
+        );
+        
+        const QrCodeIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 6.75h.75v.75h-.75v-.75zM6.75 16.5h.75v.75h-.75v-.75zM16.5 6.75h.75v.75h-.75v-.75zM13.5 13.5h.75v.75h-.75v-.75zM13.5 19.5h.75v.75h-.75v-.75zM19.5 13.5h.75v.75h-.75v-.75zM19.5 19.5h.75v.75h-.75v-.75zM16.5 16.5h.75v.75h-.75v-.75z" />
+            </svg>
+        );
+        
+        const MapPinIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+            </svg>
+        );
+        
+        const MicrophoneIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+            </svg>
+        );
+        
+        const AcademicCapIcon = ({ className }) => (
+            <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" />
+            </svg>
+        );
+
+        const EnhancedZRAPlatform = () => {
+            const [currentTime, setCurrentTime] = useState(new Date());
+            const [selectedFeature, setSelectedFeature] = useState('dashboard');
+            const [aiRiskScore, setAiRiskScore] = useState(85);
+            const [revenueGrowth, setRevenueGrowth] = useState(94);
+
+            useEffect(() => {
+                const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // AI-powered features
+            const aiFeatures = [
+                { name: 'Risk Assessment', score: 92, trend: '+5%', color: 'bg-red-500' },
+                { name: 'Compliance Monitoring', score: 88, trend: '+12%', color: 'bg-blue-500' },
+                { name: 'Revenue Forecasting', score: 76, trend: '+8%', color: 'bg-green-500' },
+                { name: 'Fraud Detection', score: 94, trend: '+3%', color: 'bg-purple-500' }
+            ];
+
+            // Real-time metrics
+            const metrics = [
+                { label: 'Digital Tax Filings', value: '12,847', change: '+23%', icon: DocumentTextIcon },
+                { label: 'AI Risk Assessments', value: '3,291', change: '+45%', icon: ShieldCheckIcon },
+                { label: 'Blockchain Transactions', value: '8,134', change: '+67%', icon: LinkIcon },
+                { label: 'Revenue Collected', value: 'K2.8M', change: '+34%', icon: CurrencyDollarIcon }
+            ];
+
+            // Language support
+            const languages = ['English', 'Bemba', 'Nyanja', 'Tonga', 'Lozi', 'Kaonde', 'Lunda'];
+
+            const FeatureCard = ({ icon: Icon, title, description, status, onClick, isActive }) => (
+                React.createElement('div', {
+                    className: `p-6 rounded-xl cursor-pointer transition-all duration-300 relative overflow-hidden ${
+                        isActive
+                            ? 'zra-gradient text-white shadow-2xl transform scale-105 border-2 border-zra-gold'
+                            : 'bg-white hover:bg-gray-50 border border-gray-200 zra-card-hover'
+                    }`,
+                    onClick: onClick
+                }, [
+                    React.createElement('div', { className: "absolute top-0 right-0 w-16 h-16 opacity-10", key: "bg-pattern" },
+                        React.createElement(Icon, { className: `h-full w-full ${isActive ? 'text-white' : 'text-zra-green'}` })
+                    ),
+                    React.createElement('div', { className: "relative z-10", key: "content" }, [
+                        React.createElement('div', { className: "flex items-center mb-4", key: "header" }, [
+                            React.createElement('div', {
+                                className: `p-2 rounded-lg mr-3 ${isActive ? 'bg-white bg-opacity-20' : 'bg-gradient-to-br from-zra-green to-zra-light-green'}`,
+                                key: "icon-wrapper"
+                            },
+                                React.createElement(Icon, { className: `h-6 w-6 ${isActive ? 'text-white' : 'text-white'}`, key: "icon" })
+                            ),
+                            React.createElement('h3', { className: `text-lg font-bold ${isActive ? 'text-white' : 'text-gray-900'}`, key: "title" }, title)
+                        ]),
+                        React.createElement('p', {
+                            className: `text-sm mb-4 ${isActive ? 'text-white text-opacity-90' : 'text-gray-600'}`,
+                            key: "description"
+                        }, description),
+                        React.createElement('div', { className: "flex items-center justify-between", key: "footer" }, [
+                            React.createElement('span', {
+                                className: `inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                                    status === 'Active'
+                                        ? isActive ? 'bg-white bg-opacity-20 text-white' : 'bg-green-100 text-green-800'
+                                        : isActive ? 'bg-yellow-400 text-gray-800' : 'bg-yellow-100 text-yellow-800'
+                                }`,
+                                key: "status"
+                            }, [
+                                React.createElement('div', { className: `w-2 h-2 rounded-full mr-2 ${status === 'Active' ? 'bg-green-400' : 'bg-yellow-400'}`, key: "indicator" }),
+                                status
+                            ]),
+                            isActive && React.createElement('div', { className: "text-white text-opacity-75 text-xs", key: "active-label" }, "ACTIVE")
+                        ])
+                    ])
+                ])
+            );
+
+            const MetricCard = ({ icon: Icon, label, value, change }) => (
+                React.createElement('div', {
+                    className: "zra-metric-card p-6 rounded-xl shadow-lg zra-card-hover relative overflow-hidden"
+                }, [
+                    React.createElement('div', { className: "absolute top-0 right-0 w-20 h-20 opacity-10", key: "bg-icon" },
+                        React.createElement(Icon, { className: "h-full w-full text-zra-green" })
+                    ),
+                    React.createElement('div', { className: "relative z-10", key: "content" }, [
+                        React.createElement('div', { className: "flex items-center mb-3", key: "header" }, [
+                            React.createElement('div', { className: "p-2 bg-gradient-to-br from-zra-green to-zra-light-green rounded-lg mr-3", key: "icon-wrapper" },
+                                React.createElement(Icon, { className: "h-6 w-6 text-white", key: "icon" })
+                            ),
+                            React.createElement('p', { className: "text-sm font-medium text-gray-600", key: "label" }, label)
+                        ]),
+                        React.createElement('div', { className: "flex items-end justify-between", key: "values" }, [
+                            React.createElement('p', { className: "text-3xl font-bold text-gray-900", key: "value" }, value),
+                            React.createElement('div', { className: "text-right", key: "change-wrapper" }, [
+                                React.createElement('span', { className: "inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800", key: "change" }, change),
+                                React.createElement('p', { className: "text-xs text-gray-500 mt-1", key: "period" }, "vs last month")
+                            ])
+                        ])
+                    ])
+                ])
+            );
+
+            const features = [
+                {
+                    id: 'dashboard',
+                    icon: ChartBarIcon,
+                    title: 'AI-Powered Dashboard',
+                    description: 'Real-time analytics with AI insights, blockchain verification, and predictive forecasting',
+                    status: 'Active'
+                },
+                {
+                    id: 'citizen-services',
+                    icon: UserGroupIcon,
+                    title: 'Digital-First Services',
+                    description: 'Enhanced citizen services with QR receipts, mobile money, and AI tax calculations',
+                    status: 'Active'
+                },
+                {
+                    id: 'ai-features',
+                    icon: CpuChipIcon,
+                    title: 'AI Risk Assessment',
+                    description: 'Machine learning for fraud detection, compliance monitoring, and revenue forecasting',
+                    status: 'Active'
+                },
+                {
+                    id: 'rural-outreach',
+                    icon: MapPinIcon,
+                    title: 'Enhanced Rural Outreach',
+                    description: 'USSD integration, solar kiosks, offline sync, and digital incentive programs',
+                    status: 'Active'
+                },
+                {
+                    id: 'voice-ai',
+                    icon: MicrophoneIcon,
+                    title: 'Voice AI System',
+                    description: 'Multi-language voice interface with tax education and emergency support',
+                    status: 'Active'
+                },
+                {
+                    id: 'blockchain',
+                    icon: LinkIcon,
+                    title: 'Blockchain Integration',
+                    description: 'Immutable records, smart contracts, and digital identity verification',
+                    status: 'Active'
+                }
+            ];
+
+            const renderDashboard = () => (
+                React.createElement('div', { className: "space-y-8" }, [
+                    // Header Stats
+                    React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6", key: "metrics" },
+                        metrics.map((metric, index) =>
+                            React.createElement(MetricCard, { key: index, ...metric })
+                        )
+                    ),
+
+                    // AI Analytics Section
+                    React.createElement('div', { className: "bg-white rounded-xl shadow-lg p-8 border border-gray-100", key: "ai-section" }, [
+                        React.createElement('div', { className: "flex items-center justify-between mb-8", key: "header" }, [
+                            React.createElement('div', { className: "flex items-center", key: "title-section" }, [
+                                React.createElement('div', { className: "p-3 bg-gradient-to-br from-zra-green to-zra-light-green rounded-xl mr-4", key: "icon-wrapper" },
+                                    React.createElement(CpuChipIcon, { className: "h-8 w-8 text-white", key: "icon" })
+                                ),
+                                React.createElement('div', { key: "text" }, [
+                                    React.createElement('h3', { className: "text-2xl font-bold text-gray-900", key: "title" }, "AI-Powered Tax Administration"),
+                                    React.createElement('p', { className: "text-sm text-gray-600", key: "subtitle" }, "Advanced machine learning algorithms for enhanced revenue collection")
+                                ])
+                            ]),
+                            React.createElement('div', { className: "text-right", key: "stats" }, [
+                                React.createElement('div', { className: "text-2xl font-bold text-zra-green", key: "value" }, "94.2%"),
+                                React.createElement('div', { className: "text-xs text-gray-500", key: "label" }, "Overall AI Accuracy")
+                            ])
+                        ]),
+                        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6", key: "features" },
+                            aiFeatures.map((feature, index) =>
+                                React.createElement('div', {
+                                    className: "zra-ai-card p-6 rounded-xl shadow-sm hover:shadow-md transition-shadow",
+                                    key: index
+                                }, [
+                                    React.createElement('div', { className: "flex justify-between items-start mb-4", key: "header" }, [
+                                        React.createElement('div', { key: "left" }, [
+                                            React.createElement('h4', { className: "text-lg font-semibold text-gray-900 mb-1", key: "name" }, feature.name),
+                                            React.createElement('p', { className: "text-xs text-gray-500", key: "desc" }, "Real-time analysis")
+                                        ]),
+                                        React.createElement('div', { className: "text-right", key: "right" }, [
+                                            React.createElement('span', { className: "text-lg font-bold text-zra-green", key: "score" }, `${feature.score}%`),
+                                            React.createElement('div', { className: "text-xs text-green-600 font-medium", key: "trend" }, feature.trend)
+                                        ])
+                                    ]),
+                                    React.createElement('div', { className: "relative", key: "progress-section" }, [
+                                        React.createElement('div', { className: "w-full bg-gray-200 rounded-full h-3 mb-2", key: "progress-bg" },
+                                            React.createElement('div', {
+                                                className: `h-3 rounded-full ${feature.color} relative overflow-hidden`,
+                                                style: { width: `${feature.score}%` },
+                                                key: "progress"
+                                            }, [
+                                                React.createElement('div', { className: "absolute inset-0 animate-shimmer", key: "shimmer" })
+                                            ])
+                                        ),
+                                        React.createElement('div', { className: "flex justify-between text-xs", key: "labels" }, [
+                                            React.createElement('span', { className: "text-gray-500", key: "left" }, "Accuracy Rate"),
+                                            React.createElement('span', { className: "text-gray-700 font-medium", key: "right" }, `${feature.score}% accurate`)
+                                        ])
+                                    ])
+                                ])
+                            )
+                        )
+                    ]),
+
+                    // Performance Summary
+                    React.createElement('div', { className: "bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-6 text-white", key: "summary" }, [
+                        React.createElement('h3', { className: "text-xl font-bold mb-4", key: "title" }, "System Performance"),
+                        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-4", key: "stats" }, [
+                            React.createElement('div', { className: "text-center", key: "uptime" }, [
+                                React.createElement('div', { className: "text-3xl font-bold", key: "value" }, "99.9%"),
+                                React.createElement('div', { className: "text-sm text-blue-100", key: "label" }, "System Uptime")
+                            ]),
+                            React.createElement('div', { className: "text-center", key: "users" }, [
+                                React.createElement('div', { className: "text-3xl font-bold", key: "value" }, "24,847"),
+                                React.createElement('div', { className: "text-sm text-blue-100", key: "label" }, "Active Users")
+                            ]),
+                            React.createElement('div', { className: "text-center", key: "transactions" }, [
+                                React.createElement('div', { className: "text-3xl font-bold", key: "value" }, "K2.8M"),
+                                React.createElement('div', { className: "text-sm text-blue-100", key: "label" }, "Revenue Collected")
+                            ])
+                        ])
+                    ])
+                ])
+            );
+
+            const renderContent = () => {
+                switch(selectedFeature) {
+                    case 'dashboard': return renderDashboard();
+                    case 'citizen-services':
+                        return React.createElement('div', { className: "bg-white rounded-xl shadow-lg p-6" }, [
+                            React.createElement('h3', { className: "text-xl font-bold text-gray-900 mb-6", key: "title" }, "Digital-First Citizen Services"),
+                            React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-6", key: "services" }, [
+                                React.createElement('div', { className: "p-6 border-2 border-dashed border-blue-300 rounded-lg text-center", key: "qr" }, [
+                                    React.createElement(QrCodeIcon, { className: "h-12 w-12 text-blue-600 mx-auto mb-3", key: "icon" }),
+                                    React.createElement('h4', { className: "font-bold text-gray-900 mb-2", key: "title" }, "QR Code Receipts"),
+                                    React.createElement('p', { className: "text-sm text-gray-600", key: "desc" }, "Instant digital receipts with blockchain verification")
+                                ]),
+                                React.createElement('div', { className: "p-6 border-2 border-dashed border-green-300 rounded-lg text-center", key: "mobile" }, [
+                                    React.createElement(DevicePhoneMobileIcon, { className: "h-12 w-12 text-green-600 mx-auto mb-3", key: "icon" }),
+                                    React.createElement('h4', { className: "font-bold text-gray-900 mb-2", key: "title" }, "Mobile Money"),
+                                    React.createElement('p', { className: "text-sm text-gray-600", key: "desc" }, "Integrated payment processing with all major providers")
+                                ]),
+                                React.createElement('div', { className: "p-6 border-2 border-dashed border-purple-300 rounded-lg text-center", key: "ai" }, [
+                                    React.createElement(CpuChipIcon, { className: "h-12 w-12 text-purple-600 mx-auto mb-3", key: "icon" }),
+                                    React.createElement('h4', { className: "font-bold text-gray-900 mb-2", key: "title" }, "AI Tax Calculator"),
+                                    React.createElement('p', { className: "text-sm text-gray-600", key: "desc" }, "Smart tax calculations with real-time updates")
+                                ])
+                            ])
+                        ]);
+                    case 'ai-features':
+                        return React.createElement('div', { className: "bg-white rounded-xl shadow-lg p-6" }, [
+                            React.createElement('h3', { className: "text-xl font-bold text-gray-900 mb-6", key: "title" }, "Advanced AI Capabilities"),
+                            React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-2 gap-6", key: "features" }, [
+                                React.createElement('div', { className: "bg-red-50 rounded-lg p-6", key: "risk" }, [
+                                    React.createElement('h4', { className: "text-lg font-bold text-red-800 mb-4", key: "title" }, "AI Risk Assessment"),
+                                    React.createElement('div', { className: "space-y-3", key: "stats" }, [
+                                        React.createElement('div', { className: "flex justify-between items-center", key: "high-risk" }, [
+                                            React.createElement('span', { className: "text-red-700", key: "label" }, "High Risk Taxpayers"),
+                                            React.createElement('span', { className: "bg-red-200 text-red-800 px-3 py-1 rounded-full text-sm font-bold", key: "value" }, "147")
+                                        ]),
+                                        React.createElement('div', { className: "flex justify-between items-center", key: "anomaly" }, [
+                                            React.createElement('span', { className: "text-red-700", key: "label" }, "Anomaly Detection"),
+                                            React.createElement('span', { className: "bg-yellow-200 text-yellow-800 px-3 py-1 rounded-full text-sm font-bold", key: "value" }, "23")
+                                        ])
+                                    ])
+                                ]),
+                                React.createElement('div', { className: "bg-blue-50 rounded-lg p-6", key: "ml" }, [
+                                    React.createElement('h4', { className: "text-lg font-bold text-blue-800 mb-4", key: "title" }, "Machine Learning Insights"),
+                                    React.createElement('div', { className: "space-y-3", key: "stats" }, [
+                                        React.createElement('div', { className: "flex justify-between items-center", key: "evasion" }, [
+                                            React.createElement('span', { className: "text-blue-700", key: "label" }, "Evasion Patterns"),
+                                            React.createElement('span', { className: "bg-blue-200 text-blue-800 px-3 py-1 rounded-full text-sm font-bold", key: "value" }, "89% Accuracy")
+                                        ]),
+                                        React.createElement('div', { className: "flex justify-between items-center", key: "forecast" }, [
+                                            React.createElement('span', { className: "text-blue-700", key: "label" }, "Revenue Forecasting"),
+                                            React.createElement('span', { className: "bg-green-200 text-green-800 px-3 py-1 rounded-full text-sm font-bold", key: "value" }, "+12% Growth")
+                                        ])
+                                    ])
+                                ])
+                            ])
+                        ]);
+                    default: return renderDashboard();
+                }
+            };
+
+            return React.createElement('div', { className: "min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-indigo-100" }, [
+                // Header
+                React.createElement('header', { className: "zra-header shadow-lg border-b border-zra-green", key: "header" },
+                    React.createElement('div', { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" },
+                        React.createElement('div', { className: "flex justify-between items-center py-6" }, [
+                            React.createElement('div', { className: "flex items-center", key: "left" },
+                                React.createElement('div', { className: "flex items-center space-x-3" }, [
+                                    React.createElement('div', {
+                                        className: "zra-logo w-12 h-12 rounded-xl flex items-center justify-center",
+                                        key: "logo"
+                                    }, React.createElement('span', { className: "text-zra-green font-bold text-xl" }, "🇿🇲")),
+                                    React.createElement('div', { key: "title" }, [
+                                        React.createElement('h1', { className: "text-2xl font-bold text-white", key: "main" }, "ZRA Digital Revenue Collection"),
+                                        React.createElement('p', { className: "text-sm text-white text-opacity-90", key: "sub" }, "Enhanced AI-Powered Tax Administration Platform")
+                                    ])
+                                ])
+                            ),
+                            React.createElement('div', { className: "flex items-center space-x-4", key: "right" }, [
+                                React.createElement('div', { className: "text-right", key: "time" }, [
+                                    React.createElement('div', { className: "text-sm text-white text-opacity-75", key: "label" }, "System Time"),
+                                    React.createElement('div', { className: "font-mono text-sm font-bold text-white", key: "value" },
+                                        currentTime.toLocaleTimeString()
+                                    )
+                                ]),
+                                React.createElement('div', { className: "flex items-center space-x-2", key: "status" }, [
+                                    React.createElement('div', { className: "zra-status-indicator w-3 h-3 rounded-full animate-pulse", key: "indicator" }),
+                                    React.createElement('span', { className: "text-sm text-white font-medium", key: "text" }, "All Systems Operational")
+                                ])
+                            ])
+                        ])
+                    )
+                ),
+
+                // Main Content
+                React.createElement('main', { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8", key: "main" }, [
+                    // Feature Navigation
+                    React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8", key: "nav" },
+                        features.map((feature) =>
+                            React.createElement(FeatureCard, {
+                                key: feature.id,
+                                icon: feature.icon,
+                                title: feature.title,
+                                description: feature.description,
+                                status: feature.status,
+                                isActive: selectedFeature === feature.id,
+                                onClick: () => setSelectedFeature(feature.id)
+                            })
+                        )
+                    ),
+
+                    // Dynamic Content Area
+                    React.createElement('div', { className: "transition-all duration-500 ease-in-out", key: "content" },
+                        renderContent()
+                    ),
+
+                    // Footer
+                    React.createElement('div', { className: "mt-8 zra-gradient rounded-xl p-8 text-white shadow-2xl", key: "footer" }, [
+                        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6", key: "metrics" }, [
+                            React.createElement('div', { className: "text-center bg-white bg-opacity-10 rounded-xl p-4", key: "reg" }, [
+                                React.createElement('div', { className: "text-4xl font-bold text-white mb-2", key: "value" }, "2 min"),
+                                React.createElement('div', { className: "text-sm text-white text-opacity-90 mb-1", key: "label" }, "Business Registration"),
+                                React.createElement('div', { className: "text-xs text-zra-gold font-medium", key: "change" }, "85% faster")
+                            ]),
+                            React.createElement('div', { className: "text-center bg-white bg-opacity-10 rounded-xl p-4", key: "coverage" }, [
+                                React.createElement('div', { className: "text-4xl font-bold text-white mb-2", key: "value" }, "100%"),
+                                React.createElement('div', { className: "text-sm text-white text-opacity-90 mb-1", key: "label" }, "Rural Coverage"),
+                                React.createElement('div', { className: "text-xs text-zra-gold font-medium", key: "change" }, "70% expansion")
+                            ]),
+                            React.createElement('div', { className: "text-center bg-white bg-opacity-10 rounded-xl p-4", key: "uptime" }, [
+                                React.createElement('div', { className: "text-4xl font-bold text-white mb-2", key: "value" }, "99.9%"),
+                                React.createElement('div', { className: "text-sm text-white text-opacity-90 mb-1", key: "label" }, "System Uptime"),
+                                React.createElement('div', { className: "text-xs text-zra-gold font-medium", key: "change" }, "4.9% increase")
+                            ]),
+                            React.createElement('div', { className: "text-center bg-white bg-opacity-10 rounded-xl p-4", key: "speed" }, [
+                                React.createElement('div', { className: "text-4xl font-bold text-white mb-2", key: "value" }, "+94%"),
+                                React.createElement('div', { className: "text-sm text-white text-opacity-90 mb-1", key: "label" }, "Processing Speed"),
+                                React.createElement('div', { className: "text-xs text-zra-gold font-medium", key: "change" }, "Significant gain")
+                            ])
+                        ]),
+                        React.createElement('div', { className: "mt-8 pt-6 border-t border-white border-opacity-20 text-center", key: "credits" }, [
+                            React.createElement('div', { className: "flex items-center justify-center mb-4", key: "logo-section" }, [
+                                React.createElement('div', { className: "text-3xl mr-3", key: "flag" }, "🇿🇲"),
+                                React.createElement('div', { className: "text-left", key: "text" }, [
+                                    React.createElement('div', { className: "text-lg font-bold text-white", key: "title" }, "Zambia Revenue Authority"),
+                                    React.createElement('div', { className: "text-sm text-white text-opacity-75", key: "subtitle" }, "Digital Transformation Initiative")
+                                ])
+                            ]),
+                            React.createElement('p', { className: "text-white text-opacity-90 text-sm leading-relaxed", key: "description" }, [
+                                "Powered by ",
+                                React.createElement('span', { className: "text-zra-gold font-semibold", key: "tech1" }, "Artificial Intelligence"),
+                                ", ",
+                                React.createElement('span', { className: "text-zra-gold font-semibold", key: "tech2" }, "Blockchain Technology"),
+                                " & ",
+                                React.createElement('span', { className: "text-zra-gold font-semibold", key: "tech3" }, "Digital Innovation")
+                            ]),
+                            React.createElement('div', { className: "mt-4 flex items-center justify-center space-x-6 text-sm", key: "stats" }, [
+                                React.createElement('div', { className: "flex items-center", key: "citizens" }, [
+                                    React.createElement('div', { className: "w-2 h-2 bg-zra-gold rounded-full mr-2", key: "dot" }),
+                                    React.createElement('span', { className: "text-white text-opacity-90", key: "text" }, `Serving ${(24847).toLocaleString()} Citizens Daily`)
+                                ]),
+                                React.createElement('div', { className: "flex items-center", key: "transactions" }, [
+                                    React.createElement('div', { className: "w-2 h-2 bg-zra-gold rounded-full mr-2", key: "dot" }),
+                                    React.createElement('span', { className: "text-white text-opacity-90", key: "text" }, "K2.8M Revenue Collected")
+                                ])
+                            ])
+                        ])
+                    ])
+                ])
+            ]);
+        };
+
+        // Render the app
+        const App = () => React.createElement(EnhancedZRAPlatform);
+
+        ReactDOM.render(React.createElement(App), document.getElementById('root'));
+    </script>
+</body>
+</html>
+
+           
